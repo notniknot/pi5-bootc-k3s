@@ -1,7 +1,6 @@
 #!/usr/bin/bash
-# Decides whether a trial boot is kept. Healthy: make this version the default.
-# Not healthy in time: reboot, which returns to the previous version because
-# the Pi firmware uses the trial entry only once.
+# Makes a healthy trial boot the default. Otherwise reboots into the previous
+# version, because the Pi firmware uses the trial entry only once.
 
 # shellcheck disable=SC2329 # The checks are called by name in the loop below.
 set -uo pipefail
@@ -40,8 +39,7 @@ check_k3s() {
   unit=$(systemctl list-units --all --plain --no-legend 'k3s@*.service' | awk '{print $1; exit}')
   [[ -n $unit ]] || return 0
   systemctl is-active --quiet "$unit" || return 1
-  # The API can still show Ready from before the reboot, so the boot ID must
-  # match this boot too.
+  # Ready can be left over from before the reboot, so compare the boot ID too.
   ready=$(k3s kubectl --kubeconfig "$KUBELET_CONFIG" --request-timeout=5s \
     get node "$(hostname)" -o json 2>/dev/null |
     jq -r '.status | [.nodeInfo.bootID, (.conditions[] | select(.type == "Ready").status)] | join(" ")')

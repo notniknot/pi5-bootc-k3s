@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks node readiness, DNS and pod-to-pod traffic between all nodes.
-# The context is required so this can't run against the wrong cluster by accident.
+# The context is required, so this can't run on the wrong cluster by accident.
 set -euo pipefail
 
 if [[ $# -ne 1 ]]; then

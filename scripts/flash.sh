@@ -1,6 +1,5 @@
 #!/bin/bash
 # Builds the image and installs it on an SSD connected to this Mac, erasing it.
-# The Pi starts a new cluster or joins an existing one on its first boot.
 # Needs podman with a rootful machine.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -71,7 +70,6 @@ printf '%s\n' "$host" "$country" "$ssid" "$psk" "$server" "$token" | in_image ba
   mount "${loop}p3" /sysroot
   mount "${loop}p2" /boot
 
-  # Pi firmware files, then the kernel and boot settings
   mount "${loop}p1" /fat
   cp -r /usr/lib/ostree-boot/. /fat/
   # USB boot may need this with a 3A power supply.
@@ -84,7 +82,7 @@ printf '%s\n' "$host" "$country" "$ssid" "$psk" "$server" "$token" | in_image ba
   put hostname 0644 hostname_etc_t <<<"$host"
   put sudoers.d/pi 0440 etc_t <<<"pi ALL=(ALL) NOPASSWD:ALL"
   put modprobe.d/wifi-country.conf 0644 modules_conf_t <<<"options cfg80211 ieee80211_regdom=$country"
-  # Let the base image grow the root disk on real hardware too, not only in VMs.
+  # The base image grows the root disk only in VMs by default.
   printf "[Unit]\nConditionVirtualization=\n" | put systemd/system/bootc-generic-growpart.service.d/pi.conf 0644 systemd_unit_file_t
   nmcli --offline connection add type wifi con-name wifi ssid "$ssid" \
     wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$psk" |
