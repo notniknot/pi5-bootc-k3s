@@ -36,5 +36,6 @@ COPY rootfs/ /
 # trial boot. Updates here are always started by hand.
 RUN systemctl disable bootc-fetch-apply-updates.timer \
     && systemctl mask bootc-fetch-apply-updates.timer \
+    && systemctl enable trial-boot-check.service \
     && rm -rf /var/cache/* /var/log/* /var/lib/dnf /tmp/* \
     && bootc container lint

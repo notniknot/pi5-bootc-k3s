@@ -1,0 +1,16 @@
+[Unit]
+Description=Keep or reject a trial boot
+Documentation=https://github.com/notniknot/pi5-bootc-k3s
+ConditionPathExists=/proc/device-tree/chosen/bootloader/tryboot
+# Also runs in emergency mode, so a trial boot stuck there is rejected too.
+DefaultDependencies=no
+After=basic.target
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+Type=exec
+ExecStart=/usr/libexec/trial-boot-check
+
+[Install]
+WantedBy=multi-user.target emergency.target

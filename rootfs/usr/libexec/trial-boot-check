@@ -1,0 +1,84 @@
+#!/usr/bin/bash
+# Decides whether a trial boot is kept. Healthy: make this version the default.
+# Not healthy in time: reboot, which returns to the previous version because
+# the Pi firmware uses the trial entry only once.
+
+# shellcheck disable=SC2329 # The checks are called by name in the loop below.
+set -uo pipefail
+
+TRIAL_FLAG=${TRIAL_FLAG:-/proc/device-tree/chosen/bootloader/tryboot}
+KUBELET_CONFIG=${KUBELET_CONFIG:-/var/lib/rancher/k3s/agent/kubelet.kubeconfig}
+BOOT_ID_FILE=${BOOT_ID_FILE:-/proc/sys/kernel/random/boot_id}
+TIMEOUT=${TIMEOUT:-600}
+INTERVAL=${INTERVAL:-10}
+PASSES_NEEDED=${PASSES_NEEDED:-3}
+
+# The clock can jump during boot, so measure time by uptime.
+uptime_seconds() { cut -d. -f1 /proc/uptime; }
+
+is_trial_boot() {
+  [[ -r $TRIAL_FLAG ]] && [[ $(od -An -tu1 "$TRIAL_FLAG" | tr -d ' \n') == 0001 ]]
+}
+
+# Only Pis with a saved Wi-Fi connection need working Wi-Fi.
+check_wifi() {
+  local profiles
+  profiles=$(nmcli -t -f TYPE connection show) || return 1
+  grep -qx 802-11-wireless <<<"$profiles" || return 0
+  grep -qx wifi:connected <<<"$(nmcli -t -f TYPE,STATE device status)"
+}
+
+check_gateway() {
+  local gateway
+  gateway=$(ip -4 route show default | awk '/ via / {print $3; exit}')
+  [[ -n $gateway ]] && ping -c 1 -W 2 "$gateway" >/dev/null
+}
+
+# Only Pis with k3s enabled need a Ready node.
+check_k3s() {
+  local unit ready
+  unit=$(systemctl list-units --all --plain --no-legend 'k3s@*.service' | awk '{print $1; exit}')
+  [[ -n $unit ]] || return 0
+  systemctl is-active --quiet "$unit" || return 1
+  # The API can still show Ready from before the reboot, so the boot ID must
+  # match this boot too.
+  ready=$(k3s kubectl --kubeconfig "$KUBELET_CONFIG" --request-timeout=5s \
+    get node "$(hostname)" -o json 2>/dev/null |
+    jq -r '.status | [.nodeInfo.bootID, (.conditions[] | select(.type == "Ready").status)] | join(" ")')
+  [[ $ready == "$(<"$BOOT_ID_FILE") True" ]]
+}
+
+if ! is_trial_boot; then
+  echo "Not a trial boot, nothing to do."
+  exit 0
+fi
+
+start=$(uptime_seconds)
+passes=0
+while (($(uptime_seconds) - start < TIMEOUT)); do
+  failed=""
+  for check in wifi gateway k3s; do
+    "check_$check" || failed+=" $check"
+  done
+
+  if [[ -z $failed ]]; then
+    passes=$((passes + 1))
+    echo "Healthy ($passes/$PASSES_NEEDED)."
+    if ((passes >= PASSES_NEEDED)); then
+      if timeout 120 rpi-bootc-bootloader sync; then
+        echo "This version is now the default."
+        exit 0
+      fi
+      echo "Could not make this version the default." >&2
+      break
+    fi
+  else
+    passes=0
+    echo "Not healthy yet:$failed"
+  fi
+  sleep "$INTERVAL"
+done
+
+echo "Trial boot failed, rebooting into the previous version." >&2
+systemctl reboot
+exit 1

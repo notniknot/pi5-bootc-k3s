@@ -18,6 +18,7 @@ jobs:
           persist-credentials: false
       - run: podman build -t localhost/pi5-bootc-k3s .
       - run: podman run --rm -v "$PWD:/w:ro" -w /w localhost/pi5-bootc-k3s tests/boot-files.sh
+      - run: podman run --rm -v "$PWD:/w:ro" -w /w localhost/pi5-bootc-k3s tests/trial-boot-check.sh
 
   # Only version tags publish an image.
   publish:

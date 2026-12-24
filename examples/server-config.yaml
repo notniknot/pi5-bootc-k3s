@@ -1,5 +1,0 @@
-# Copy to /etc/rancher/k3s/config.yaml on the server, mode 0600.
-# k3s creates the join token itself: /var/lib/rancher/k3s/server/node-token
-node-name: pi-server
-selinux: true
-flannel-iface: wlan0

@@ -1,0 +1,7 @@
+kargs = [
+  # The Pi firmware turns off memory limits, which k3s needs.
+  "cgroup_enable=memory", "cgroup_memory=1",
+  # After a crash or a missing root disk, reboot instead of waiting for a
+  # keyboard. During a trial boot this returns to the old version.
+  "panic=10", "rd.shell=0", "rd.emergency=reboot",
+]
