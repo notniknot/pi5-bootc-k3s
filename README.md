@@ -28,7 +28,7 @@ To reinstall a worker under the same name, first run `kubectl delete node <name>
 ## Update
 
 1. Merge a Renovate pull request, or change a version in the [`Containerfile`](Containerfile).
-2. Push a tag such as `v0.2.0`. CI publishes the image to GHCR. The first time, make the package public.
+2. Push a tag such as `v0.2.0`. CI publishes the image to GHCR.
 3. On one Pi at a time:
 
    ```bash
@@ -58,3 +58,7 @@ To see why a version was rejected: `sudo journalctl -u trial-boot-check -b -1`. 
 
 - One server means no high availability: if it's down, so is the cluster API.
 - bootc doesn't update the Pi's own firmware files.
+
+## License
+
+[Apache 2.0](LICENSE) for the files in this repo. The software inside the image keeps its own licenses.
