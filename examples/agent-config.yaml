@@ -1,0 +1,7 @@
+# Copy to /etc/rancher/k3s/config.yaml on the agent, mode 0600.
+# Fill in the token on the Pi only. Never commit the filled-in file.
+node-name: pi-agent
+server: https://<server-ip>:6443
+token: <contents of node-token>
+selinux: true
+flannel-iface: wlan0
