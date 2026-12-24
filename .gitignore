@@ -1,10 +1,5 @@
-# Filled-in node files belong on the Pi, never in Git.
+# Secrets and node files belong on the Pi, never in Git.
 *.nmconnection
-*.kubeconfig
-kubeconfig*
+*kubeconfig*
 node-token
 .env*
-/config.yaml
-/local/
-*.raw
-*.raw.xz

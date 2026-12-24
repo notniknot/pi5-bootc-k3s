@@ -1,14 +1,13 @@
+# Start as k3s@server or k3s@agent.
 [Unit]
-Description=Lightweight Kubernetes (server)
+Description=Lightweight Kubernetes (%i)
 Documentation=https://docs.k3s.io
 Wants=network-online.target
 After=network-online.target
-Conflicts=k3s-agent.service
-ConditionPathExists=/etc/rancher/k3s/config.yaml
 
 [Service]
 Type=notify
-ExecStart=/usr/bin/k3s server
+ExecStart=/usr/bin/k3s %i --selinux
 KillMode=process
 Delegate=yes
 LimitNOFILE=1048576

@@ -7,7 +7,6 @@
 set -uo pipefail
 
 TRIAL_FLAG=${TRIAL_FLAG:-/proc/device-tree/chosen/bootloader/tryboot}
-K3S_CONFIG=${K3S_CONFIG:-/etc/rancher/k3s/config.yaml}
 KUBELET_CONFIG=${KUBELET_CONFIG:-/var/lib/rancher/k3s/agent/kubelet.kubeconfig}
 BOOT_ID_FILE=${BOOT_ID_FILE:-/proc/sys/kernel/random/boot_id}
 TIMEOUT=${TIMEOUT:-600}
@@ -35,22 +34,16 @@ check_gateway() {
   [[ -n $gateway ]] && ping -c 1 -W 2 "$gateway" >/dev/null
 }
 
+# Only Pis with k3s enabled need a Ready node.
 check_k3s() {
-  local unit enabled="" node ready
-  for unit in k3s k3s-agent; do
-    if systemctl is-enabled --quiet "$unit.service" 2>/dev/null; then
-      enabled=$unit
-    fi
-  done
-  [[ -n $enabled ]] || return 0
-  systemctl is-active --quiet "$enabled.service" || return 1
-
-  node=$(sed -n 's/^node-name:[[:space:]]*//p' "$K3S_CONFIG" | tr -d "\"'")
-  node=${node:-$(hostname)}
+  local unit ready
+  unit=$(systemctl list-units --all --plain --no-legend 'k3s@*.service' | awk '{print $1; exit}')
+  [[ -n $unit ]] || return 0
+  systemctl is-active --quiet "$unit" || return 1
   # The API can still show Ready from before the reboot, so the boot ID must
   # match this boot too.
   ready=$(k3s kubectl --kubeconfig "$KUBELET_CONFIG" --request-timeout=5s \
-    get node "${node,,}" -o json 2>/dev/null |
+    get node "$(hostname)" -o json 2>/dev/null |
     jq -r '.status | [.nodeInfo.bootID, (.conditions[] | select(.type == "Ready").status)] | join(" ")')
   [[ $ready == "$(<"$BOOT_ID_FILE") True" ]]
 }

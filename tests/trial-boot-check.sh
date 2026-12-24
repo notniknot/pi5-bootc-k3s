@@ -15,8 +15,8 @@ stub() { printf '#!/usr/bin/env bash\n%s\n' "$2" >"$tmp/bin/$1"; chmod +x "$tmp/
   stub ping 'exit "$PING"'
   stub systemctl 'case $1 in
     reboot) echo reboot >>"$LOG" ;;
-    is-enabled) [[ $3 == "$ROLE.service" ]] ;;
-    is-active) [[ $3 == "$ROLE.service" && $K3S_ACTIVE == yes ]] ;;
+    list-units) [[ $ROLE == none ]] || echo "k3s@$ROLE.service loaded" ;;
+    is-active) [[ $3 == "k3s@$ROLE.service" && $K3S_ACTIVE == yes ]] ;;
   esac'
   stub k3s 'echo "{\"status\":{\"nodeInfo\":{\"bootID\":\"$NODE_BOOT_ID\"},\"conditions\":[{\"type\":\"Ready\",\"status\":\"$NODE_READY\"}]}}"'
   stub rpi-bootc-bootloader 'echo "$1" >>"$LOG"; exit "$SYNC"'
@@ -24,7 +24,6 @@ stub() { printf '#!/usr/bin/env bash\n%s\n' "$2" >"$tmp/bin/$1"; chmod +x "$tmp/
 printf '\0\0\0\1' >"$tmp/trial"
 printf '\0\0\0\0' >"$tmp/normal"
 echo this-boot >"$tmp/boot_id"
-echo 'node-name: pi-agent' >"$tmp/config.yaml"
 
 failures=0
 # expect <name> <expected actions> [VAR=value ...]
@@ -33,9 +32,9 @@ expect() {
   shift 2
   : >"$tmp/log"
   env PATH="$tmp/bin:$PATH" LOG="$tmp/log" TRIAL_FLAG="$tmp/trial" BOOT_ID_FILE="$tmp/boot_id" \
-    K3S_CONFIG="$tmp/config.yaml" TIMEOUT=2 INTERVAL=0.2 \
+    TIMEOUT=2 INTERVAL=0.2 \
     WIFI_PROFILE=802-11-wireless WIFI_DEVICE=wifi:connected ROUTE="default via 192.0.2.1 dev wlan0" \
-    PING=0 NM=up ROLE=k3s-agent K3S_ACTIVE=yes NODE_BOOT_ID=this-boot NODE_READY=True SYNC=0 "$@" \
+    PING=0 NM=up ROLE=agent K3S_ACTIVE=yes NODE_BOOT_ID=this-boot NODE_READY=True SYNC=0 "$@" \
     bash rootfs/usr/libexec/trial-boot-check >"$tmp/out" 2>&1
   got=$(paste -sd' ' "$tmp/log")
   if [[ $got == "$want" ]]; then
@@ -48,7 +47,7 @@ expect() {
 }
 
 expect "healthy agent is kept" "sync"
-expect "healthy server is kept" "sync" ROLE=k3s
+expect "healthy server is kept" "sync" ROLE=server
 expect "wired Pi without k3s is kept" "sync" ROLE=none WIFI_PROFILE=802-3-ethernet WIFI_DEVICE=wifi:disconnected
 expect "normal boot does nothing" "" TRIAL_FLAG="$tmp/normal" PING=1
 expect "missing trial flag does nothing" "" TRIAL_FLAG="$tmp/missing" PING=1
