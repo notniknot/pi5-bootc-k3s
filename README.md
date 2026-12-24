@@ -9,7 +9,7 @@ A small k3s cluster on Raspberry Pi 5, built as one [bootc](https://bootc-dev.gi
 - [`Containerfile`](Containerfile) adds Wi-Fi support and k3s to AlmaLinux's Raspberry Pi bootc image. The Pi firmware loads the kernel directly, so USB boot doesn't depend on U-Boot.
 - [`rootfs/`](rootfs) holds the files copied into the image. Both Pis use the same image.
 - Node role, Wi-Fi password and k3s token live only in `/etc` on each Pi. **Never commit them or build them into the image.**
-- Updates use a trial boot: the Pi starts the new version once, and the next reboot returns to the old one unless you confirm it.
+- Updates use a trial boot: the Pi starts the new version once. A health check then keeps it or reboots into the old one.
 
 ## First install
 
@@ -38,7 +38,7 @@ Use a spare SSD, a 5V/5A power supply and Ethernet.
    sudo sed -i 's#ostree=\\(\[^ \]\*\\)/#ostree=\\([^ ]*\\).*/#' /usr/bin/rpi-bootc-bootloader
    ```
 
-   Then start the trial boot with `sudo rpi-bootc-bootloader tryreboot`. If the Pi comes up, keep the new version with `sudo rpi-bootc-bootloader sync`.
+   Then start the trial boot with `sudo rpi-bootc-bootloader tryreboot`. The [health check](#health-check) keeps the new version if the network works.
 
 6. Add the Wi-Fi connection. This prompts for the password, so it stays out of your shell history.
 
@@ -61,10 +61,29 @@ Update one Pi at a time. For OS updates, start with the agent. For k3s minor ver
 
 1. Stage the new version: `sudo bootc switch ghcr.io/notniknot/pi5-bootc-k3s:<version>`
 2. Start the trial boot: `sudo rpi-bootc-bootloader tryreboot`
-3. Run the smoke test from your computer: `./scripts/smoke-test.sh <kubectl-context>`
-4. If it passes, keep the new version: `sudo rpi-bootc-bootloader sync`
+3. Wait for the health check, then see which version is running: `sudo bootc status`
+4. Run the smoke test from your computer: `./scripts/smoke-test.sh <kubectl-context>`
 
-To go back, reboot or power cycle the Pi before step 4.
+### Health check
+
+During a trial boot, `trial-boot-check` decides whether to keep the new version. It needs three passes in a row of these checks:
+
+- Wi-Fi is connected, if the Pi has a saved Wi-Fi connection.
+- The default gateway answers a ping.
+- The k3s service is running and its node is Ready in this boot, if k3s is enabled on the Pi.
+
+If they pass, the new version becomes the default. If they don't within 10 minutes, the Pi reboots into the old version. To see why, run `sudo journalctl -u trial-boot-check -b -1` after the reboot.
+
+| Failure | Result |
+|---|---|
+| Wi-Fi, network or k3s doesn't come up | Reboots after 10 minutes |
+| Kernel crash, or the root disk can't be mounted | Reboots by itself |
+| Kernel or systemd hangs | The hardware watchdog resets the Pi |
+| Hang before Linux starts the watchdog | Power cycle the Pi yourself |
+
+The smoke test runs after the health check has already kept the new version. If it finds a problem, switch back by staging the previous version.
+
+Test the fallback on your hardware before relying on it, for example with an image that turns Wi-Fi off.
 
 **Going back doesn't undo data changes.** Both versions share `/var`, including the k3s database. Before updating k3s on the server, stop k3s and back up `/var/lib/rancher/k3s/server/db` and `/var/lib/rancher/k3s/server/token`.
 
