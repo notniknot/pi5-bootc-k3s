@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Checks which version the Pi would boot after staging and after confirming an
-# update. Runs the image's own rpi-bootc-bootloader on made-up deployments.
-# It writes to system paths, so run it only in a throwaway container:
+# Checks which version the Pi would boot after each step of an update.
+# Writes to system paths, so run it only in a throwaway container:
 #   podman run --rm -v "$PWD:/w:ro" -w /w <image> tests/boot-files.sh
 set -euo pipefail
 [[ -e /run/.containerenv ]] || { echo "Run this in a container." >&2; exit 2; }

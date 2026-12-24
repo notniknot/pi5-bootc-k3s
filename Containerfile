@@ -7,9 +7,8 @@ ARG K3S_SELINUX_VERSION=v1.6.stable.1
 
 RUN dnf install -y NetworkManager-wifi wpa_supplicant wireless-regdb && dnf clean all
 
-# The checksums come from the same release, so they catch damaged downloads,
-# not a compromised release. There is no stable EL10 build of the SELinux
-# policy yet, so this uses the EL9 one, as the k3s installer does.
+# The checksums catch damaged downloads, not a compromised release.
+# The SELinux policy has no stable EL10 build yet, so this uses the EL9 one.
 RUN set -euo pipefail; \
     cd "$(mktemp -d)"; \
     base="https://github.com/k3s-io/k3s/releases/download/${K3S_VERSION/+/%2B}"; \
@@ -26,14 +25,13 @@ RUN set -euo pipefail; \
     dnf clean all; \
     rm -rf "$PWD"
 
-# rpi-bootc-bootloader v0.0.8 can't read the boot entry if kernel arguments
-# follow ostree=, which is where bootc puts ours. Updates then fail to install.
+# Bug in rpi-bootc-bootloader v0.0.8: updates fail to install if kernel
+# arguments follow ostree=, which is where bootc puts ours.
 RUN sed -i 's#ostree=\\(\[^ \]\*\\)/#ostree=\\([^ ]*\\).*/#' /usr/bin/rpi-bootc-bootloader
 
 COPY rootfs/ /
 
-# The base image installs updates and reboots on a timer. Updates here are
-# always started on purpose.
+# Updates are started by hand, not by the base image's timer.
 RUN systemctl disable bootc-fetch-apply-updates.timer \
     && systemctl mask bootc-fetch-apply-updates.timer \
     && systemctl enable trial-boot-check.service \
