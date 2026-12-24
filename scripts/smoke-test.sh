@@ -59,7 +59,9 @@ while read -r pod _ node; do
       failed=1
     fi
   done <<<"$pods"
-  if k -n "$NS" exec "$pod" -- wget -q -T 5 -O /dev/null "http://web.$NS.svc.cluster.local:8080/" </dev/null; then
+  # A new service needs a moment before it accepts connections, so retry.
+  if k -n "$NS" exec "$pod" -- sh -c \
+    "for i in 1 2 3 4 5; do wget -q -T 3 -O /dev/null http://web.$NS.svc.cluster.local:8080/ 2>/dev/null && exit 0; sleep 1; done; exit 1" </dev/null; then
     echo "ok   $node -> service through DNS"
   else
     echo "FAIL $node -> service through DNS"
