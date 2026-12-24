@@ -93,4 +93,4 @@ in_image cat /o/image/disk.raw | sudo dd of="$raw" bs=4m iflag=fullblock
 got=$(sudo dd if="$raw" bs=4m count=$((size / 4194304)) 2>/dev/null | shasum -a 256 | cut -d' ' -f1)
 [[ $got == "$want" ]] || { echo "CHECK FAILED: the disk doesn't match the image. Don't use it." >&2; exit 1; }
 diskutil eject "$disk"
-echo "Done. Connect the SSD to the Pi and turn it on, then: ssh pi@$host"
+echo "Done. Connect the SSD to the Pi and turn it on, then: ssh pi@$host (or its IP address)"

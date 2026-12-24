@@ -13,7 +13,7 @@ A small k3s cluster on Raspberry Pi 5, built as one [bootc](https://bootc-dev.gi
 You need a Mac with podman (rootful machine), an SSH key and a USB SSD.
 
 1. Connect the SSD to the Mac and run `scripts/flash.sh <hostname>`. This erases the SSD.
-2. Connect the SSD to the Pi, without an SD card, and turn it on. After about a minute, `ssh pi@<hostname>` works.
+2. Connect the SSD to the Pi, without an SD card, and turn it on. After about a minute, `ssh pi@<hostname>` works. If the name isn't found, use the IP address shown in your router.
 3. On the first Pi, start the server and show the token for the second one:
 
    ```bash
