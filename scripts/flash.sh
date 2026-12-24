@@ -1,10 +1,14 @@
 #!/bin/bash
 # Builds the image and installs it on an SSD connected to this Mac, erasing it.
-# Needs podman with a rootful machine. Usage: scripts/flash.sh <hostname>
+# The Pi starts a new cluster or joins an existing one on its first boot.
+# Needs podman with a rootful machine.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+usage="Usage: $0 <hostname> --server | --join <server-ip>"
 host=${1:-}
+server=${3:-}
+token=
 key=${SSH_KEY:-$HOME/.ssh/id_ed25519.pub}
 image=localhost/pi5-bootc-k3s
 volume=pi5-flash
@@ -12,13 +16,20 @@ volume=pi5-flash
 builder=quay.io/centos-bootc/bootc-image-builder@sha256:2b52843ea2bfda73b0a08d97e76b734393b1d3a804681b9fabb26723bd3a2f0b
 
 die() { echo "$1 The disk was not changed." >&2; exit 1; }
-[[ $host =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]] || die "Usage: $0 <hostname>, in lowercase."
+[[ $host =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]] || die "$usage"
+[[ ${2:-} == --server && $# -eq 2 || ${2:-} == --join && $# -eq 3 && $server =~ ^[A-Za-z0-9.-]+$ ]] || die "$usage"
 [[ -r $key ]] || die "No SSH public key at $key. Set SSH_KEY to use another one."
 [[ $(podman info --format '{{.Host.Security.Rootless}}') == false ]] || die "Podman must run as root."
 
 disks=$(diskutil list external physical | awk '/^\/dev\//{print $1}')
 [[ $(wc -w <<<"$disks") -eq 1 ]] || die "Connect exactly one external disk."
 disk=$disks
+
+if [[ -n $server ]]; then
+  token=$(ssh -n -i "${key%.pub}" "pi@$server" sudo cat /var/lib/rancher/k3s/server/node-token) ||
+    die "Could not read the join token from $server."
+  [[ $token == K10* ]] || die "$server didn't return a valid join token."
+fi
 
 wifi=$(networksetup -listallhardwareports | awk '/Wi-Fi/{getline; print $2}')
 default=$(networksetup -listpreferredwirelessnetworks "$wifi" | sed -n '2s/^[[:space:]]*//p')
@@ -33,7 +44,7 @@ psk=$(security find-generic-password -D "AirPort network password" -a "$ssid" -w
 [[ ${#psk} -ge 8 && ${#psk} -le 63 ]] || die "The Wi-Fi password needs 8 to 63 characters."
 
 echo "Building the image..."
-# The disk image holds the Wi-Fi password, so it never outlives this script.
+# The disk image holds the Wi-Fi password and token, so it never outlives this script.
 trap 'podman volume rm -f "$volume" >/dev/null' EXIT
 podman volume rm -f "$volume" >/dev/null
 podman build -q -t "$image" . >/dev/null
@@ -51,8 +62,8 @@ X
 
 in_image() { podman run --rm -i --privileged -v /dev:/dev -v "$volume:/o" "$image" "$@"; }
 # shellcheck disable=SC2016 # The container expands these variables, not this script.
-printf '%s\n' "$host" "$country" "$ssid" "$psk" | in_image bash -euo pipefail -c '
-  read -r host; read -r country; IFS= read -r ssid; IFS= read -r psk
+printf '%s\n' "$host" "$country" "$ssid" "$psk" "$server" "$token" | in_image bash -euo pipefail -c '
+  read -r host; read -r country; IFS= read -r ssid; IFS= read -r psk; read -r server; read -r token
   loop=$(losetup -f --show -P /o/image/disk.raw)
   trap "umount /fat /sysroot /boot 2>/dev/null || true; losetup -d $loop" EXIT
   sleep 1
@@ -77,8 +88,15 @@ printf '%s\n' "$host" "$country" "$ssid" "$psk" | in_image bash -euo pipefail -c
   printf "[Unit]\nConditionVirtualization=\n" | put systemd/system/bootc-generic-growpart.service.d/pi.conf 0644 systemd_unit_file_t
   nmcli --offline connection add type wifi con-name wifi ssid "$ssid" \
     wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$psk" |
-    put NetworkManager/system-connections/wifi.nmconnection 0600 NetworkManager_etc_rw_t'
-unset psk
+    put NetworkManager/system-connections/wifi.nmconnection 0600 NetworkManager_etc_rw_t
+
+  role=server
+  if [[ -n $server ]]; then
+    role=agent
+    printf "server: https://%s:6443\ntoken: %s\n" "$server" "$token" | put rancher/k3s/config.yaml 0600 etc_t
+  fi
+  ln -s /usr/lib/systemd/system/k3s@.service "$etc/systemd/system/multi-user.target.wants/k3s@$role.service"'
+unset psk token
 
 diskutil list "$disk"
 read -r -p "Everything on $disk will be erased. Type ERASE to continue: " answer
