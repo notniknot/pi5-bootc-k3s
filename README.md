@@ -2,7 +2,7 @@
 
 A small k3s cluster on Raspberry Pi 5, built as one [bootc](https://bootc-dev.github.io/bootc/) image. The Pis boot from USB SSDs, without SD cards, and can use Wi-Fi.
 
-> **Status: experimental.** The image builds, and its k3s passes the smoke test as two containers. It has not been booted on a Raspberry Pi yet. The AlmaLinux base image is experimental too.
+> **Status: experimental.** Tested on one Raspberry Pi 5 with a USB SSD and Wi-Fi, including rejected updates. Two Pis together and repeated cold boots are not tested yet. The AlmaLinux base image is experimental too.
 
 ## How it works
 
@@ -17,6 +17,12 @@ Use a spare SSD, a 5V/5A power supply and Ethernet.
 
 1. Download the `gpt-10` image from the [AlmaLinux releases](https://github.com/AlmaLinux/bootc-images-rpi/releases) and flash it to the SSD.
 2. On the SSD's boot partition, add your SSH public key to `user-data` and replace the default password hash.
+   Also add this line to `config-bootc-common.txt`. Without it, the Pi may refuse to boot from USB on a 3A power supply.
+
+   ```ini
+   usb_max_current_enable=1
+   ```
+
 3. Boot the Pi without an SD card and connect as `almalinux`.
 4. Turn on trial boots before the first switch. Check that `rpi-bootc-bootloader help` lists `tryreboot`.
 
