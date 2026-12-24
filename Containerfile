@@ -32,8 +32,8 @@ RUN sed -i 's#ostree=\\(\[^ \]\*\\)/#ostree=\\([^ ]*\\).*/#' /usr/bin/rpi-bootc-
 
 COPY rootfs/ /
 
-# The base image installs updates and reboots on a timer, which would skip the
-# trial boot. Updates here are always started by hand.
+# The base image installs updates and reboots on a timer. Updates here are
+# always started on purpose.
 RUN systemctl disable bootc-fetch-apply-updates.timer \
     && systemctl mask bootc-fetch-apply-updates.timer \
     && systemctl enable trial-boot-check.service \
