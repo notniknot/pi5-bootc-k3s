@@ -23,7 +23,9 @@ is_trial_boot() {
 
 # Only Pis with a saved Wi-Fi connection need working Wi-Fi.
 check_wifi() {
-  grep -qx 802-11-wireless <<<"$(nmcli -t -f TYPE connection show)" || return 0
+  local profiles
+  profiles=$(nmcli -t -f TYPE connection show) || return 1
+  grep -qx 802-11-wireless <<<"$profiles" || return 0
   grep -qx wifi:connected <<<"$(nmcli -t -f TYPE,STATE device status)"
 }
 

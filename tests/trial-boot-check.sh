@@ -10,7 +10,7 @@ mkdir "$tmp/bin"
 stub() { printf '#!/usr/bin/env bash\n%s\n' "$2" >"$tmp/bin/$1"; chmod +x "$tmp/bin/$1"; }
 # shellcheck disable=SC2016 # The stubs expand these variables, not this script.
 {
-  stub nmcli '[[ $* == *device* ]] && { echo "$WIFI_DEVICE"; exit; }; echo "$WIFI_PROFILE"'
+  stub nmcli '[[ $NM == down ]] && exit 8; [[ $* == *device* ]] && { echo "$WIFI_DEVICE"; exit; }; echo "$WIFI_PROFILE"'
   stub ip 'echo "$ROUTE"'
   stub ping 'exit "$PING"'
   stub systemctl 'case $1 in
@@ -35,7 +35,7 @@ expect() {
   env PATH="$tmp/bin:$PATH" LOG="$tmp/log" TRIAL_FLAG="$tmp/trial" BOOT_ID_FILE="$tmp/boot_id" \
     K3S_CONFIG="$tmp/config.yaml" TIMEOUT=2 INTERVAL=0.2 \
     WIFI_PROFILE=802-11-wireless WIFI_DEVICE=wifi:connected ROUTE="default via 192.0.2.1 dev wlan0" \
-    PING=0 ROLE=k3s-agent K3S_ACTIVE=yes NODE_BOOT_ID=this-boot NODE_READY=True SYNC=0 "$@" \
+    PING=0 NM=up ROLE=k3s-agent K3S_ACTIVE=yes NODE_BOOT_ID=this-boot NODE_READY=True SYNC=0 "$@" \
     bash rootfs/usr/libexec/trial-boot-check >"$tmp/out" 2>&1
   got=$(paste -sd' ' "$tmp/log")
   if [[ $got == "$want" ]]; then
@@ -54,6 +54,7 @@ expect "normal boot does nothing" "" TRIAL_FLAG="$tmp/normal" PING=1
 expect "missing trial flag does nothing" "" TRIAL_FLAG="$tmp/missing" PING=1
 expect "Wi-Fi down is rejected" "reboot" WIFI_DEVICE=wifi:disconnected
 expect "Wi-Fi still connecting is rejected" "reboot" "WIFI_DEVICE=wifi:connecting (configuring)"
+expect "NetworkManager not running is rejected" "reboot" NM=down
 expect "no default route is rejected" "reboot" ROUTE=
 expect "unreachable gateway is rejected" "reboot" PING=1
 expect "stopped k3s is rejected" "reboot" K3S_ACTIVE=no
