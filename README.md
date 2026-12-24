@@ -12,23 +12,18 @@ A small k3s cluster on Raspberry Pi 5, built as one [bootc](https://bootc-dev.gi
 
 You need a Mac with podman (rootful machine), an SSH key and a USB SSD.
 
-1. Connect the SSD to the Mac and run `scripts/flash.sh <hostname>`. This erases the SSD.
-2. Connect the SSD to the Pi, without an SD card, and turn it on. After about a minute, `ssh pi@<hostname>` works. If the name isn't found, use the IP address shown in your router.
-3. On the first Pi, start the server and show the token for the second one:
+1. Connect the SSD to the Mac and install the image. This erases the SSD.
 
    ```bash
-   sudo systemctl enable --now k3s@server
-   sudo cat /var/lib/rancher/k3s/server/node-token
+   scripts/flash.sh pi-server --server               # first Pi, starts the cluster
+   scripts/flash.sh pi-worker-1 --join <server-ip>   # every other Pi
    ```
 
-   On the second Pi, create `/etc/rancher/k3s/config.yaml` with mode `0600`, then run `sudo systemctl enable --now k3s@agent`.
+   In your router, give the server a fixed IP address before others join.
+2. Connect the SSD to the Pi, without an SD card, and turn it on. After about two minutes, the Pi is part of the cluster. `ssh pi@<hostname>` works too. If the name isn't found, use the IP address shown in your router.
+3. For `kubectl` on your computer, copy `/etc/rancher/k3s/k3s.yaml` from the server and replace `127.0.0.1` with its address. **This file gives full access to the cluster.**
 
-   ```yaml
-   server: https://<server-ip>:6443
-   token: <token>
-   ```
-
-4. For `kubectl` on your computer, copy `/etc/rancher/k3s/k3s.yaml` from the first Pi and replace `127.0.0.1` with its address. **This file gives full access to the cluster.**
+To reinstall a worker under the same name, first run `kubectl delete node <name>`. Otherwise the server refuses it.
 
 ## Update
 
@@ -37,9 +32,10 @@ You need a Mac with podman (rootful machine), an SSH key and a USB SSD.
 3. On one Pi at a time:
 
    ```bash
-   sudo bootc switch ghcr.io/notniknot/pi5-bootc-k3s:<version>
-   sudo rpi-bootc-bootloader tryreboot
+   sudo bootc switch --apply ghcr.io/notniknot/pi5-bootc-k3s:<version>
    ```
+
+   The Pi restarts into the new version as a trial. If you leave out `--apply`, the next reboot does the same. Don't cut the power instead, or the Pi stays on the old version.
 
 4. After a few minutes, check that `sudo bootc status` shows the new version, then run `scripts/smoke-test.sh <kubectl-context>` from your computer.
 
