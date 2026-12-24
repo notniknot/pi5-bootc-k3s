@@ -1,3 +1,0 @@
-# Reboot after a crash, or if the root disk can't be mounted, instead of
-# waiting for a keyboard. After a failed trial boot this starts the old version.
-kargs = ["panic=10", "rd.shell=0", "rd.emergency=reboot"]
